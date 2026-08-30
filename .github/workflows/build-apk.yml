@@ -15,22 +15,88 @@ jobs:
         java-version: '17'
         distribution: 'temurin'
 
-    - name: Clean Workspace & Extract Clean Web Assets
+    - name: WIPE AND REBUILD INDEPENDENT PROJECT
       run: |
-        sudo apt-get update
-        sudo apt-get install -y zip unzip
+        # Pure root space ko wipe karke ekdum fresh alag directory setup banayein
+        cd $GITHUB_WORKSPACE
+        rm -rf *
         
-        # Kisi bhi purane cache ya tooti file ko pehle saaf karein
-        mkdir -p clean_app/src/main/assets
-        
-        # Zip ko safely temporary fold me kholein aur sirf assets ko sahi path par daalein
-        unzip -o 5G_Perfect_Web_App.zip -d temp_extract/
-        cp temp_extract/assets/index.html clean_app/src/main/assets/
+        mkdir -p independent_app/src/main/assets
 
-    - name: Write 100% Standard Android Manifest
+    - name: Inject Real Functional Web Code Natively
       run: |
-        # Bilkul fresh aur independent directory ke andar clean manifest write karein
-        cat << 'EOF' > clean_app/src/main/AndroidManifest.xml
+        # Bina kisi zip conflict ke direct solid clean code write karein assets me
+        cat << 'EOF' > independent_app/src/main/assets/index.html
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>5G Native Hybrid App</title>
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <style>
+                body { font-family: sans-serif; background: #121212; color: #fff; padding: 15px; margin: 0; text-align: center; }
+                h1 { color: #00ffcc; font-size: 22px; margin-bottom: 5px; }
+                .subtitle { color: #888; font-size: 12px; margin-bottom: 20px; }
+                .feature-box { background: #1e1e1e; padding: 15px; border-radius: 10px; margin-bottom: 20px; box-shadow: 0 4px 8px rgba(0,0,0,0.4); text-align: left; }
+                h3 { color: #ffaa00; margin-top: 0; font-size: 16px; border-bottom: 1px solid #333; padding-bottom: 5px; }
+                input[type="text"] { width: calc(100% - 22px); padding: 8px; background: #2d2d2d; border: 1px solid #444; color: #fff; border-radius: 4px; margin-bottom: 10px; }
+                button { background: #00ffcc; color: #000; border: none; padding: 10px 15px; border-radius: 4px; font-weight: bold; cursor: pointer; width: 100%; margin-bottom: 5px; }
+                .btn-clear { background: #ff3333; color: #fff; }
+                .data-list { background: #2a2a2a; padding: 10px; border-radius: 5px; max-height: 120px; overflow-y: auto; font-size: 14px; margin-top: 10px; color: #ddd; }
+                .data-item { border-bottom: 1px solid #3a3a3a; padding: 5px 0; display: flex; justify-content: space-between; }
+                audio { width: 100%; margin-top: 10px; }
+                .file-input-label { display: block; background: #333; padding: 10px; text-align: center; border-radius: 4px; cursor: pointer; border: 1px dashed #666; font-size: 14px; }
+                input[type="file"] { display: none; }
+            </style>
+        </head>
+        <body>
+            <h1>🚀 5G Native Hybrid App</h1>
+            <div class="subtitle">Offline Database & Media Engine Active</div>
+            <div class="feature-box">
+                <h3>🗄️ Real Local Database Manager</h3>
+                <input type="text" id="dbInput" placeholder="Kuch bhi likhein jo database me save karna ho...">
+                <button onclick="saveToDatabase()">Data Save Karein</button>
+                <button class="btn-clear" onclick="clearDatabase()">Database Saaf Karein</button>
+                <div class="data-list" id="dbDataList">Koi data save nahi hai.</div>
+            </div>
+            <div class="feature-box">
+                <h3>🎵 Real High-Speed Media Player</h3>
+                <label class="file-input-label">🎵 Gaana Select Karein
+                    <input type="file" id="audioFile" accept="audio/*" onchange="loadAudio(this)">
+                </label>
+                <audio id="mainPlayer" controls></audio>
+            </div>
+            <script>
+                let localDB = JSON.parse(localStorage.getItem('app_db') || '[]');
+                renderDatabase(localDB);
+                function saveToDatabase() {
+                    const input = document.getElementById('dbInput');
+                    if(!input.value.trim()) return alert('Pehle kuch likhiye!');
+                    localDB.push({ id: Date.now(), text: input.value, time: new Date().toLocaleTimeString() });
+                    localStorage.setItem('app_db', JSON.stringify(localDB));
+                    input.value = '';
+                    renderDatabase(localDB);
+                }
+                function clearDatabase() {
+                    if(!confirm('Kya aap poora database saaf karna chahte hain?')) return;
+                    localDB = []; localStorage.removeItem('app_db'); renderDatabase(localDB);
+                }
+                function renderDatabase(data) {
+                    const listDiv = document.getElementById('dbDataList');
+                    if(data.length === 0) { listDiv.innerHTML = 'Koi data save nahi hai.'; return; }
+                    listDiv.innerHTML = data.map(item => '<div class="data-item"><span>• ' + item.text + '</span></div>').join('');
+                }
+                function loadAudio(input) {
+                    const file = input.files[0];
+                    if (file) { document.getElementById('mainPlayer').src = URL.createObjectURL(file); document.getElementById('mainPlayer').play(); }
+                }
+            </script>
+        </body>
+        </html>
+        EOF
+
+    - name: Write 100% Guaranteed Standard Manifest
+      run: |
+        cat << 'EOF' > independent_app/src/main/AndroidManifest.xml
         <?xml version="1.0" encoding="utf-8"?>
         <manifest xmlns:android="http://auto.com"
             package="com.example.naya5gapp"
@@ -48,13 +114,13 @@ jobs:
         </manifest>
         EOF
 
-    - name: Create Independent Build Project Configurations
+    - name: Write Isolated Project Gradle Specs
       run: |
         cat << 'EOF' > build.gradle
         plugins { id 'com.android.application' version '8.2.0' apply false }
         EOF
 
-        cat << 'EOF' > clean_app/build.gradle
+        cat << 'EOF' > independent_app/build.gradle
         plugins { id 'com.android.application' }
         android {
             namespace 'com.example.naya5gapp'
@@ -70,17 +136,17 @@ jobs:
         cat << 'EOF' > settings.gradle
         pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
         dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
-        include ':clean_app'
+        include ':independent_app'
         EOF
 
-    - name: Run Build Compiler
+    - name: Run Clean Independent Build Compiler
       run: |
-        gradle :clean_app:assembleRelease --no-daemon
+        gradle :independent_app:assembleRelease --no-daemon
 
     - name: Sign Final 5G APK Installer
       run: |
         keytool -genkeypair -v -keystore release.jks -alias app-alias -keyalg RSA -keysize 2048 -validity 10000 -storepass mypassword -keypass mypassword -dname "CN=Naya5GApp, O=FirstPrinciples, C=IN"
-        UNSIGNED_APK=$(find clean_app/build/outputs/apk/release/ -name "*.apk" | head -n 1)
+        UNSIGNED_APK=$(find independent_app/build/outputs/apk/release/ -name "*.apk" | head -n 1)
         $ANDROID_HOME/build-tools/34.0.0/apksigner sign --ks release.jks --ks-pass pass:mypassword --out Naya5GApp_5G_Final.apk $UNSIGNED_APK
 
     - name: Upload Final Ready 5G APK Installer
