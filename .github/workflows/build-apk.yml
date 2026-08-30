@@ -1,0 +1,38 @@
+name: 5G Native APK Compiler Engine
+
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v4
+
+    - name: Set up JDK 17
+      uses: actions/setup-java@v4
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+
+    - name: Install Android CLI Tools & Initialize Framework
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y zip unzip
+        unzip 5G_Perfect_Web_App.zip -d app_project/
+        wget -O base.apk https://r2.dev
+        cd app_project
+        zip -g ../base.apk assets/index.html
+        cd ..
+
+    - name: Generate Security Keys & Sign Final 5G APK
+      run: |
+        keytool -genkey -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias app-alias -storepass mypassword -keypass mypassword -dname "CN=Naya5GApp, O=FirstPrinciples, C=IN"
+        BUILD_TOOLS_DIR=$(ls -d $ANDROID_HOME/build-tools/* | tail -1)
+        $BUILD_TOOLS_DIR/apksigner sign --ks release.jks --ks-pass pass:mypassword --out Naya5GApp_5G_Optimized.apk base.apk
+
+    - name: Upload Final Ready 5G APK Installer
+      uses: actions/upload-artifact@v4
+      with:
+        name: Real-5G-App-Installer
+        path: Naya5GApp_5G_Optimized.apk
