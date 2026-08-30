@@ -1,3 +1,4 @@
+
 name: 5G Native APK Compiler Engine
 
 on: [push, workflow_dispatch]
@@ -15,24 +16,73 @@ jobs:
         java-version: '17'
         distribution: 'temurin'
 
-    - name: Install Android CLI Tools & Initialize Framework
+    - name: Extract Real Functional Web Assets
       run: |
         sudo apt-get update
         sudo apt-get install -y zip unzip
-        unzip 5G_Perfect_Web_App.zip -d app_project/
-        wget -O base.apk https://r2.dev
-        cd app_project
-        zip -g ../base.apk assets/index.html
-        cd ..
+        # Zip folder ko safely extract karein jo aapne upload ki thi
+        unzip -o 5G_Perfect_Web_App.zip -d .
+        mkdir -p app/src/main/assets
+        cp assets/index.html app/src/main/assets/
 
-    - name: Generate Security Keys & Sign Final 5G APK
+    - name: Create Complete Android Project Files Offline
       run: |
-        keytool -genkey -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias app-alias -storepass mypassword -keypass mypassword -dname "CN=Naya5GApp, O=FirstPrinciples, C=IN"
-        BUILD_TOOLS_DIR=$(ls -d $ANDROID_HOME/build-tools/* | tail -1)
-        $BUILD_TOOLS_DIR/apksigner sign --ks release.jks --ks-pass pass:mypassword --out Naya5GApp_5G_Optimized.apk base.apk
+        # 1. Android Manifest file framework ready karein
+        mkdir -p app/src/main
+        cat << 'EOF' > app/src/main/AndroidManifest.xml
+        <manifest xmlns:android="http://android.com" package="com.example.naya5gapp">
+            <uses-permission android:name="android.permission.INTERNET" />
+            <application android:label="Naya 5G App" android:theme="@android:style/Theme.NoTitleBar.Fullscreen" android:hasCode="false">
+                <activity android:name="android.webkit.WebView" android:exported="true">
+                    <intent-filter>
+                        <action android:name="android.intent.action.MAIN" />
+                        <category android:name="android.intent.category.LAUNCHER" />
+                    </intent-filter>
+                </activity>
+            </application>
+        </manifest>
+        EOF
+
+        # 2. Build template file framework ready karein
+        cat << 'EOF' > build.gradle
+        plugins {
+            id 'com.android.application' version '8.2.0'
+        }
+        android {
+            namespace 'com.example.naya5gapp'
+            compileSdkVersion 34
+            defaultConfig {
+                applicationId "com.example.naya5gapp"
+                minSdkVersion 21
+                targetSdkVersion 34
+            }
+        }
+        EOF
+
+        # 3. Settings configuration set karein
+        cat << 'EOF' > settings.gradle
+        pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+        dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+        include ':app'
+        EOF
+
+    - name: Run Native Android Compiler (Gradle)
+      run: |
+        # GitHub ke native Gradle processor se bina kisi internet error ke APK ready karein
+        chmod +x gradle || true
+        gradle assembleRelease --no-daemon
+
+    - name: Sign Final 5G Installer APK
+      run: |
+        # Key generate karein aur sign karein
+        keytool -genkeypair -v -keystore release.jks -alias app-alias -keyalg RSA -keysize 2048 -validity 10000 -storepass mypassword -keypass mypassword -dname "CN=Naya5GApp, O=FirstPrinciples, C=IN"
+        
+        # Build folder se unsigned APK ko nikal kar sign karein
+        UNSIGNED_APK=$(find app/build/outputs/apk/release/ -name "*.apk" | head -n 1)
+        $ANDROID_HOME/build-tools/34.0.0/apksigner sign --ks release.jks --ks-pass pass:mypassword --out Naya5GApp_5G_Final.apk $UNSIGNED_APK
 
     - name: Upload Final Ready 5G APK Installer
       uses: actions/upload-artifact@v4
       with:
         name: Real-5G-App-Installer
-        path: Naya5GApp_5G_Optimized.apk
+        path: Naya5GApp_5G_Final.apk
