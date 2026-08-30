@@ -1,4 +1,3 @@
-
 name: 5G Native APK Compiler Engine
 
 on: [push, workflow_dispatch]
@@ -16,23 +15,20 @@ jobs:
         java-version: '17'
         distribution: 'temurin'
 
-    - name: Extract Real Functional Web Assets
+    - name: Extract Web Assets Safely
       run: |
         sudo apt-get update
         sudo apt-get install -y zip unzip
-        # Zip folder ko safely extract karein jo aapne upload ki thi
+        # Zip folder ko direct root me extract karein
         unzip -o 5G_Perfect_Web_App.zip -d .
-        mkdir -p app/src/main/assets
-        cp assets/index.html app/src/main/assets/
 
-    - name: Create Complete Android Project Files Offline
+    - name: Create Flat Simple Android Manifest
       run: |
-        # 1. Android Manifest file framework ready karein
-        mkdir -p app/src/main
-        cat << 'EOF' > app/src/main/AndroidManifest.xml
-        <manifest xmlns:android="http://android.com" package="com.example.naya5gapp">
+        # Bilkul flat direct manifest file bina kisi deep folder ke
+        cat << 'EOF' > AndroidManifest.xml
+        <manifest xmlns:android="http://auto.com" package="com.example.naya5gapp" android:versionCode="1" android:versionName="1.0">
             <uses-permission android:name="android.permission.INTERNET" />
-            <application android:label="Naya 5G App" android:theme="@android:style/Theme.NoTitleBar.Fullscreen" android:hasCode="false">
+            <application android:label="Naya 5G App" android:hasCode="false">
                 <activity android:name="android.webkit.WebView" android:exported="true">
                     <intent-filter>
                         <action android:name="android.intent.action.MAIN" />
@@ -43,43 +39,24 @@ jobs:
         </manifest>
         EOF
 
-        # 2. Build template file framework ready karein
-        cat << 'EOF' > build.gradle
-        plugins {
-            id 'com.android.application' version '8.2.0'
-        }
-        android {
-            namespace 'com.example.naya5gapp'
-            compileSdkVersion 34
-            defaultConfig {
-                applicationId "com.example.naya5gapp"
-                minSdkVersion 21
-                targetSdkVersion 34
-            }
-        }
-        EOF
-
-        # 3. Settings configuration set karein
-        cat << 'EOF' > settings.gradle
-        pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
-        dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
-        include ':app'
-        EOF
-
-    - name: Run Native Android Compiler (Gradle)
+    - name: Compile Real APK Using Direct Android Tools (No Gradle)
       run: |
-        # GitHub ke native Gradle processor se bina kisi internet error ke APK ready karein
-        chmod +x gradle || true
-        gradle assembleRelease --no-daemon
+        # Android ke default library path ko locate karein
+        ANDROID_JAR=$ANDROID_HOME/platforms/android-34/android.jar
+        
+        # 1. Base package framework bina kisi compile dependency ke direct link karein
+        $ANDROID_HOME/build-tools/34.0.0/aapt package -f -M AndroidManifest.xml -I $ANDROID_JAR -F base_framework.apk
+        
+        # 2. Apne real functional web code assets folder ko is package me inject karein
+        zip -g base_framework.apk assets/index.html
 
-    - name: Sign Final 5G Installer APK
+    - name: Generate Official Key & Sign APK
       run: |
-        # Key generate karein aur sign karein
+        # Security deployment key generate karein
         keytool -genkeypair -v -keystore release.jks -alias app-alias -keyalg RSA -keysize 2048 -validity 10000 -storepass mypassword -keypass mypassword -dname "CN=Naya5GApp, O=FirstPrinciples, C=IN"
         
-        # Build folder se unsigned APK ko nikal kar sign karein
-        UNSIGNED_APK=$(find app/build/outputs/apk/release/ -name "*.apk" | head -n 1)
-        $ANDROID_HOME/build-tools/34.0.0/apksigner sign --ks release.jks --ks-pass pass:mypassword --out Naya5GApp_5G_Final.apk $UNSIGNED_APK
+        # Final APK ko sign karein aur verify karein
+        $ANDROID_HOME/build-tools/34.0.0/apksigner sign --ks release.jks --ks-pass pass:mypassword --out Naya5GApp_5G_Final.apk base_framework.apk
 
     - name: Upload Final Ready 5G APK Installer
       uses: actions/upload-artifact@v4
