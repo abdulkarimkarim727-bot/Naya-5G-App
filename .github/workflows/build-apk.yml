@@ -15,18 +15,60 @@ jobs:
         java-version: '17'
         distribution: 'temurin'
 
-    - name: WIPE AND REBUILD INDEPENDENT PROJECT
+    - name: REBUILD COMPLETELY ISOLATED ENVIRONMENT
       run: |
-        # Pure root space ko wipe karke ekdum fresh alag directory setup banayein
-        cd $GITHUB_WORKSPACE
-        rm -rf *
-        
-        mkdir -p independent_app/src/main/assets
+        # Purane saare folder context se door, system ke temporary space me naya folder banayein
+        mkdir -p /tmp/fresh_build/app/src/main/assets
+        mkdir -p /tmp/fresh_build/app/src/main/res/values
+        cd /tmp/fresh_build
 
-    - name: Inject Real Functional Web Code Natively
+        # 1. 100% Standard Android Manifest File Likhein
+        cat << 'EOF' > app/src/main/AndroidManifest.xml
+        <?xml version="1.0" encoding="utf-8"?>
+        <manifest xmlns:android="http://auto.com"
+            package="com.example.naya5gapp"
+            android:versionCode="1"
+            android:versionName="1.0">
+            <uses-permission android:name="android.permission.INTERNET" />
+            <application android:label="Naya 5G App" android:hasCode="false">
+                <activity android:name="android.app.Activity" android:exported="true" android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+                    <intent-filter>
+                        <action android:name="android.intent.action.MAIN" />
+                        <category android:name="android.intent.category.LAUNCHER" />
+                    </intent-filter>
+                </activity>
+            </application>
+        </manifest>
+        EOF
+
+        # 2. Project levels par root files configuration likhein
+        cat << 'EOF' > build.gradle
+        plugins { id 'com.android.application' version '8.2.0' apply false }
+        EOF
+
+        cat << 'EOF' > app/build.gradle
+        plugins { id 'com.android.application' }
+        android {
+            namespace 'com.example.naya5gapp'
+            compileSdkVersion 34
+            defaultConfig {
+                applicationId "com.example.naya5gapp"
+                minSdkVersion 21
+                targetSdkVersion 34
+            }
+        }
+        EOF
+
+        cat << 'EOF' > settings.gradle
+        pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+        dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+        include ':app'
+        EOF
+
+    - name: Inject Real Working Web App UI Code
       run: |
-        # Bina kisi zip conflict ke direct solid clean code write karein assets me
-        cat << 'EOF' > independent_app/src/main/assets/index.html
+        # Bina kisi unzip complication ke direct root me clean code assets inject karein
+        cat << 'EOF' > /tmp/fresh_build/app/src/main/assets/index.html
         <!DOCTYPE html>
         <html>
         <head>
@@ -86,7 +128,7 @@ jobs:
                     listDiv.innerHTML = data.map(item => '<div class="data-item"><span>• ' + item.text + '</span></div>').join('');
                 }
                 function loadAudio(input) {
-                    const file = input.files[0];
+                    const file = input.files;
                     if (file) { document.getElementById('mainPlayer').src = URL.createObjectURL(file); document.getElementById('mainPlayer').play(); }
                 }
             </script>
@@ -94,60 +136,17 @@ jobs:
         </html>
         EOF
 
-    - name: Write 100% Guaranteed Standard Manifest
+    - name: Run Assembly Release Compilation
       run: |
-        cat << 'EOF' > independent_app/src/main/AndroidManifest.xml
-        <?xml version="1.0" encoding="utf-8"?>
-        <manifest xmlns:android="http://auto.com"
-            package="com.example.naya5gapp"
-            android:versionCode="1"
-            android:versionName="1.0">
-            <uses-permission android:name="android.permission.INTERNET" />
-            <application android:label="Naya 5G App" android:hasCode="false">
-                <activity android:name="android.app.Activity" android:exported="true" android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
-                    <intent-filter>
-                        <action android:name="android.intent.action.MAIN" />
-                        <category android:name="android.intent.category.LAUNCHER" />
-                    </intent-filter>
-                </activity>
-            </application>
-        </manifest>
-        EOF
+        cd /tmp/fresh_build
+        gradle assembleRelease --no-daemon
 
-    - name: Write Isolated Project Gradle Specs
+    - name: Keys Generator & Absolute Sign Final APK
       run: |
-        cat << 'EOF' > build.gradle
-        plugins { id 'com.android.application' version '8.2.0' apply false }
-        EOF
-
-        cat << 'EOF' > independent_app/build.gradle
-        plugins { id 'com.android.application' }
-        android {
-            namespace 'com.example.naya5gapp'
-            compileSdkVersion 34
-            defaultConfig {
-                applicationId "com.example.naya5gapp"
-                minSdkVersion 21
-                targetSdkVersion 34
-            }
-        }
-        EOF
-
-        cat << 'EOF' > settings.gradle
-        pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
-        dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
-        include ':independent_app'
-        EOF
-
-    - name: Run Clean Independent Build Compiler
-      run: |
-        gradle :independent_app:assembleRelease --no-daemon
-
-    - name: Sign Final 5G APK Installer
-      run: |
+        cd /tmp/fresh_build
         keytool -genkeypair -v -keystore release.jks -alias app-alias -keyalg RSA -keysize 2048 -validity 10000 -storepass mypassword -keypass mypassword -dname "CN=Naya5GApp, O=FirstPrinciples, C=IN"
-        UNSIGNED_APK=$(find independent_app/build/outputs/apk/release/ -name "*.apk" | head -n 1)
-        $ANDROID_HOME/build-tools/34.0.0/apksigner sign --ks release.jks --ks-pass pass:mypassword --out Naya5GApp_5G_Final.apk $UNSIGNED_APK
+        $ANDROID_HOME/build-tools/34.0.0/apksigner sign --ks release.jks --ks-pass pass:mypassword --out Naya5GApp_5G_Final.apk app/build/outputs/apk/release/app-release-unsigned.apk
+        cp Naya5GApp_5G_Final.apk $GITHUB_WORKSPACE/
 
     - name: Upload Final Ready 5G APK Installer
       uses: actions/upload-artifact@v4
