@@ -19,17 +19,19 @@ jobs:
       run: |
         sudo apt-get update
         sudo apt-get install -y zip unzip
-        # Zip folder ko direct root me extract karein
         unzip -o 5G_Perfect_Web_App.zip -d .
 
-    - name: Create Flat Simple Android Manifest
+    - name: Create Valid Flat Android Manifest
       run: |
-        # Bilkul flat direct manifest file bina kisi deep folder ke
+        # Sahi attributes ke sath full screen WebView Manifest ready karein
         cat << 'EOF' > AndroidManifest.xml
-        <manifest xmlns:android="http://auto.com" package="com.example.naya5gapp" android:versionCode="1" android:versionName="1.0">
+        <manifest xmlns:android="http://android.com"
+            package="com.example.naya5gapp"
+            android:versionCode="1"
+            android:versionName="1.0">
             <uses-permission android:name="android.permission.INTERNET" />
             <application android:label="Naya 5G App" android:hasCode="false">
-                <activity android:name="android.webkit.WebView" android:exported="true">
+                <activity android:name="android.app.Activity" android:exported="true" android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
                     <intent-filter>
                         <action android:name="android.intent.action.MAIN" />
                         <category android:name="android.intent.category.LAUNCHER" />
@@ -41,21 +43,17 @@ jobs:
 
     - name: Compile Real APK Using Direct Android Tools (No Gradle)
       run: |
-        # Android ke default library path ko locate karein
         ANDROID_JAR=$ANDROID_HOME/platforms/android-34/android.jar
         
-        # 1. Base package framework bina kisi compile dependency ke direct link karein
+        # Sahi validation ke sath package generate karein
         $ANDROID_HOME/build-tools/34.0.0/aapt package -f -M AndroidManifest.xml -I $ANDROID_JAR -F base_framework.apk
         
-        # 2. Apne real functional web code assets folder ko is package me inject karein
+        # Real code inject karein
         zip -g base_framework.apk assets/index.html
 
     - name: Generate Official Key & Sign APK
       run: |
-        # Security deployment key generate karein
         keytool -genkeypair -v -keystore release.jks -alias app-alias -keyalg RSA -keysize 2048 -validity 10000 -storepass mypassword -keypass mypassword -dname "CN=Naya5GApp, O=FirstPrinciples, C=IN"
-        
-        # Final APK ko sign karein aur verify karein
         $ANDROID_HOME/build-tools/34.0.0/apksigner sign --ks release.jks --ks-pass pass:mypassword --out Naya5GApp_5G_Final.apk base_framework.apk
 
     - name: Upload Final Ready 5G APK Installer
