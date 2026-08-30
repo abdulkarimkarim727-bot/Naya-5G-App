@@ -15,43 +15,30 @@ jobs:
         java-version: '17'
         distribution: 'temurin'
 
-    - name: Create Clean Modern Android Directory Structure
-      run: |
-        # Purani saari tooti-footi temporary config files pehle saaf karein
-        rm -rf app build.gradle settings.gradle AndroidManifest.xml base_framework.apk
-        
-        # Ek standard Android app ke saare zaroori folders banayein
-        mkdir -p app/src/main/assets
-        mkdir -p app/src/main/java/com/example/naya5gapp
-        mkdir -p app/src/main/res/values
-
-    - name: Extract Real Web App Assets Into Assets Folder
+    - name: Clean Workspace & Extract Clean Web Assets
       run: |
         sudo apt-get update
         sudo apt-get install -y zip unzip
-        # Zip file se assets folder nikal kar direct main assets me copy karein
+        
+        # Kisi bhi purane cache ya tooti file ko pehle saaf karein
+        mkdir -p clean_app/src/main/assets
+        
+        # Zip ko safely temporary fold me kholein aur sirf assets ko sahi path par daalein
         unzip -o 5G_Perfect_Web_App.zip -d temp_extract/
-        cp temp_extract/assets/index.html app/src/main/assets/ || cp assets/index.html app/src/main/assets/ || echo "No index.html found"
+        cp temp_extract/assets/index.html clean_app/src/main/assets/
 
-    - name: Write 100% Correct Standard Android Manifest
+    - name: Write 100% Standard Android Manifest
       run: |
-        # Sahi format me completely valid manifest path par create karein
-        cat << 'EOF' > app/src/main/AndroidManifest.xml
+        # Bilkul fresh aur independent directory ke andar clean manifest write karein
+        cat << 'EOF' > clean_app/src/main/AndroidManifest.xml
+        <?xml version="1.0" encoding="utf-8"?>
         <manifest xmlns:android="http://auto.com"
             package="com.example.naya5gapp"
             android:versionCode="1"
             android:versionName="1.0">
-            
             <uses-permission android:name="android.permission.INTERNET" />
-            
-            <application 
-                android:label="Naya 5G App" 
-                android:hasCode="false"
-                android:supportsRtl="true">
-                <activity 
-                    android:name="android.app.Activity" 
-                    android:exported="true" 
-                    android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+            <application android:label="Naya 5G App" android:hasCode="false">
+                <activity android:name="android.app.Activity" android:exported="true" android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
                     <intent-filter>
                         <action android:name="android.intent.action.MAIN" />
                         <category android:name="android.intent.category.LAUNCHER" />
@@ -61,19 +48,14 @@ jobs:
         </manifest>
         EOF
 
-    - name: Write Standard Build Configurations
+    - name: Create Independent Build Project Configurations
       run: |
-        # Build script ko structure ke mutabik likhein
         cat << 'EOF' > build.gradle
-        plugins {
-            id 'com.android.application' version '8.2.0' apply false
-        }
+        plugins { id 'com.android.application' version '8.2.0' apply false }
         EOF
 
-        cat << 'EOF' > app/build.gradle
-        plugins {
-            id 'com.android.application'
-        }
+        cat << 'EOF' > clean_app/build.gradle
+        plugins { id 'com.android.application' }
         android {
             namespace 'com.example.naya5gapp'
             compileSdkVersion 34
@@ -88,18 +70,17 @@ jobs:
         cat << 'EOF' > settings.gradle
         pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
         dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
-        include ':app'
+        include ':clean_app'
         EOF
 
-    - name: Run Native Gradle Compiler Assembly
+    - name: Run Build Compiler
       run: |
-        # Ab standard environment me real APK build process shuru karein
-        gradle assembleRelease --no-daemon
+        gradle :clean_app:assembleRelease --no-daemon
 
-    - name: Generate Official Key & Sign Final 5G APK
+    - name: Sign Final 5G APK Installer
       run: |
         keytool -genkeypair -v -keystore release.jks -alias app-alias -keyalg RSA -keysize 2048 -validity 10000 -storepass mypassword -keypass mypassword -dname "CN=Naya5GApp, O=FirstPrinciples, C=IN"
-        UNSIGNED_APK=$(find app/build/outputs/apk/release/ -name "*.apk" | head -n 1)
+        UNSIGNED_APK=$(find clean_app/build/outputs/apk/release/ -name "*.apk" | head -n 1)
         $ANDROID_HOME/build-tools/34.0.0/apksigner sign --ks release.jks --ks-pass pass:mypassword --out Naya5GApp_5G_Final.apk $UNSIGNED_APK
 
     - name: Upload Final Ready 5G APK Installer
